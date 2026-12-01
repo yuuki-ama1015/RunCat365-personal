@@ -327,63 +327,66 @@ namespace RunCat365
                 {
                     RefreshLhmSensors(computer);
                 }
-
-                float? packageCelsius = null;
-                var coreTemps = new List<float>();
-                var motherboardCpuLikeTemps = new List<float>();
-                var motherboardOtherTemps = new List<float>();
-
-                foreach (var hardware in computer.Hardware)
-                {
-                    CollectTemps(
-                        hardware,
-                        ref packageCelsius,
-                        coreTemps,
-                        motherboardCpuLikeTemps,
-                        motherboardOtherTemps,
-                        updateHardware: false);
-                }
-
-                if (packageCelsius is not null || coreTemps.Count > 0)
-                {
-                    var maximum = packageCelsius ?? coreTemps.Max();
-                    var average = coreTemps.Count > 0 ? coreTemps.Average() : maximum;
-                    return new TemperatureInfo
-                    {
-                        AverageCelsius = average,
-                        MaximumCelsius = maximum,
-                        Source = TemperatureSource.Cpu
-                    };
-                }
-
-                if (motherboardCpuLikeTemps.Count > 0)
-                {
-                    var maximum = motherboardCpuLikeTemps.Max();
-                    return new TemperatureInfo
-                    {
-                        AverageCelsius = motherboardCpuLikeTemps.Average(),
-                        MaximumCelsius = maximum,
-                        Source = TemperatureSource.Cpu
-                    };
-                }
-
-                var plausible = motherboardOtherTemps
-                    .Where(t => t is >= MIN_PLAUSIBLE_CPU_CELSIUS and <= MAX_PLAUSIBLE_CPU_CELSIUS)
-                    .ToList();
-                if (plausible.Count == 0) return null;
-
-                return new TemperatureInfo
-                {
-                    AverageCelsius = plausible.Average(),
-                    MaximumCelsius = plausible.Max(),
-                    Source = TemperatureSource.Cpu
-                };
+                return SummarizeHardwareTemperatures(computer.Hardware);
             }
             catch (Exception exception)
             {
                 Debug.WriteLine($"TemperatureRepository: LHM read failed: {exception.Message}");
                 return null;
             }
+        }
+
+        private static TemperatureInfo? SummarizeHardwareTemperatures(IEnumerable<IHardware> hardwareList)
+        {
+            float? packageCelsius = null;
+            var coreTemps = new List<float>();
+            var motherboardCpuLikeTemps = new List<float>();
+            var motherboardOtherTemps = new List<float>();
+
+            foreach (var hardware in hardwareList)
+            {
+                CollectTemps(
+                    hardware,
+                    ref packageCelsius,
+                    coreTemps,
+                    motherboardCpuLikeTemps,
+                    motherboardOtherTemps,
+                    updateHardware: false);
+            }
+
+            if (packageCelsius is not null || coreTemps.Count > 0)
+            {
+                var maximum = packageCelsius ?? coreTemps.Max();
+                var average = coreTemps.Count > 0 ? coreTemps.Average() : maximum;
+                return new TemperatureInfo
+                {
+                    AverageCelsius = average,
+                    MaximumCelsius = maximum,
+                    Source = TemperatureSource.Cpu
+                };
+            }
+
+            if (motherboardCpuLikeTemps.Count > 0)
+            {
+                return new TemperatureInfo
+                {
+                    AverageCelsius = motherboardCpuLikeTemps.Average(),
+                    MaximumCelsius = motherboardCpuLikeTemps.Max(),
+                    Source = TemperatureSource.Cpu
+                };
+            }
+
+            var plausible = motherboardOtherTemps
+                .Where(t => t <= MAX_PLAUSIBLE_CPU_CELSIUS)
+                .ToList();
+            if (plausible.Count == 0) return null;
+
+            return new TemperatureInfo
+            {
+                AverageCelsius = plausible.Average(),
+                MaximumCelsius = plausible.Max(),
+                Source = TemperatureSource.Cpu
+            };
         }
 
         private static void RefreshLhmSensors(Computer computer)
@@ -431,6 +434,7 @@ namespace RunCat365
                 foreach (var sensor in hardware.Sensors)
                 {
                     if (!TryReadCelsius(sensor, out var value)) continue;
+                    if (value < MIN_PLAUSIBLE_CPU_CELSIUS) continue;
                     var name = sensor.Name ?? string.Empty;
                     if (IsPackageSensorName(name))
                     {
@@ -451,6 +455,7 @@ namespace RunCat365
                 foreach (var sensor in hardware.Sensors)
                 {
                     if (!TryReadCelsius(sensor, out var value)) continue;
+                    if (value < MIN_PLAUSIBLE_CPU_CELSIUS) continue;
                     var name = sensor.Name ?? string.Empty;
                     if (IsMotherboardCpuLikeName(name))
                     {

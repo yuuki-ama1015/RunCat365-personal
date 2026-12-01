@@ -38,6 +38,7 @@ namespace AppChecks
         private static void RunAll()
         {
             TemperatureFilteringChecks.Run();
+            TemperatureSelectionChecks.Run();
             TemperatureRangeChecks.Run();
             StartupCommandChecks.Run();
             AssetNameChecks.Run();

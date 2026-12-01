@@ -116,6 +116,7 @@ namespace RunCat365
 
             Controls.Add(root);
             root.Location = new Point(Padding.Left, Padding.Top);
+            root.SizeChanged += (_, _) => FitWindowToContent();
         }
 
         private TableLayoutPanel BuildListColumn()

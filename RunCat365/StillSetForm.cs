@@ -42,6 +42,7 @@ namespace RunCat365
         private Button saveButton = null!;
         private Button deleteButton = null!;
         private Label hintLabel = null!;
+        private TableLayoutPanel root = null!;
 
         internal StillSetForm(
             StillSetRepository repository,
@@ -61,10 +62,9 @@ namespace RunCat365
             MaximizeBox = false;
             MinimizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(460, 520);
             BackColor = Color.FromArgb(45, 45, 45);
             ForeColor = Color.White;
-            Padding = new Padding(16);
+            Padding = new Padding(LogicalToDeviceUnits(16));
 
             BuildUi();
             LoadExisting(editName);
@@ -86,16 +86,16 @@ namespace RunCat365
             {
                 Text = Strings.StillSet_Name,
                 AutoSize = true,
-                Location = new Point(16, 16)
+                Margin = new Padding(0, 0, 0, LogicalToDeviceUnits(4))
             };
             nameTextBox = new TextBox
             {
-                Location = new Point(16, 40),
-                Width = 420,
                 MaxLength = NAME_MAX_LENGTH,
                 BackColor = Color.FromArgb(60, 60, 60),
                 ForeColor = Color.White,
-                BorderStyle = BorderStyle.FixedSingle
+                BorderStyle = BorderStyle.FixedSingle,
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 0, 0, LogicalToDeviceUnits(12))
             };
             nameTextBox.TextChanged += (_, _) =>
             {
@@ -107,65 +107,135 @@ namespace RunCat365
             {
                 Text = Strings.StillSet_FramesLabel,
                 AutoSize = true,
-                Location = new Point(16, 78)
+                Margin = new Padding(0, 0, 0, LogicalToDeviceUnits(4))
             };
 
             framePanel = new FlowLayoutPanel
             {
-                Location = new Point(16, 102),
-                Size = new Size(320, 300),
+                Size = LogicalToDeviceUnits(new Size(320, 300)),
                 AutoScroll = true,
                 BackColor = Color.FromArgb(55, 55, 55),
                 BorderStyle = BorderStyle.FixedSingle,
-                WrapContents = true
+                WrapContents = true,
+                Margin = new Padding(0, 0, LogicalToDeviceUnits(12), 0)
             };
 
-            addButton = CreateButton(Strings.StillSet_Add, new Point(348, 102), AddFrames);
-            removeButton = CreateButton(Strings.StillSet_Remove, new Point(348, 140), RemoveSelected);
-            moveUpButton = CreateButton(Strings.StillSet_MoveUp, new Point(348, 178), () => MoveSelected(-1));
-            moveDownButton = CreateButton(Strings.StillSet_MoveDown, new Point(348, 216), () => MoveSelected(1));
+            addButton = CreateButton(Strings.StillSet_Add, AddFrames);
+            removeButton = CreateButton(Strings.StillSet_Remove, RemoveSelected);
+            moveUpButton = CreateButton(Strings.StillSet_MoveUp, () => MoveSelected(-1));
+            moveDownButton = CreateButton(Strings.StillSet_MoveDown, () => MoveSelected(1));
+            var frameActions = CreateColumn(addButton, removeButton, moveUpButton, moveDownButton);
+
+            var framesRow = CreateAutoSizeTable(columnCount: 2);
+            framesRow.Controls.Add(framePanel, 0, 0);
+            framesRow.Controls.Add(frameActions, 1, 0);
 
             hintLabel = new Label
             {
-                Text = string.Format(Strings.StillSet_RequirementsFormat, StillSetRepository.MIN_FRAME_COUNT, StillSetRepository.MAX_FRAME_COUNT),
-                AutoSize = false,
-                Size = new Size(420, 36),
-                Location = new Point(16, 416),
-                ForeColor = Color.FromArgb(170, 170, 170)
+                AutoSize = true,
+                ForeColor = Color.FromArgb(170, 170, 170),
+                Margin = new Padding(0, LogicalToDeviceUnits(12), 0, LogicalToDeviceUnits(12))
             };
 
-            saveButton = CreateButton(Strings.StillSet_Save, new Point(248, 464), SaveSet);
-            saveButton.Size = new Size(90, 28);
-            deleteButton = CreateButton(Strings.StillSet_Delete, new Point(348, 464), DeleteSet);
-            deleteButton.Size = new Size(90, 28);
+            var closeButton = CreateButton(Strings.StillSet_Close, Close);
+            saveButton = CreateButton(Strings.StillSet_Save, SaveSet);
+            deleteButton = CreateButton(Strings.StillSet_Delete, DeleteSet);
             deleteButton.Enabled = !string.IsNullOrEmpty(initialName);
+            closeButton.Margin = Padding.Empty;
+            deleteButton.Margin = new Padding(LogicalToDeviceUnits(8), 0, 0, 0);
+            saveButton.Margin = Padding.Empty;
 
-            var closeButton = CreateButton(Strings.StillSet_Close, new Point(16, 464), Close);
-            closeButton.Size = new Size(90, 28);
+            var footer = CreateAutoSizeTable(columnCount: 4);
+            footer.ColumnStyles[1] = new ColumnStyle(SizeType.Percent, 100);
+            footer.Dock = DockStyle.Fill;
+            footer.Controls.Add(closeButton, 0, 0);
+            footer.Controls.Add(saveButton, 2, 0);
+            footer.Controls.Add(deleteButton, 3, 0);
 
-            Controls.AddRange(
-                nameLabel,
-                nameTextBox,
-                framesLabel,
-                framePanel,
-                addButton,
-                removeButton,
-                moveUpButton,
-                moveDownButton,
-                hintLabel,
-                closeButton,
-                saveButton,
-                deleteButton
-            );
+            root = CreateAutoSizeTable(columnCount: 1);
+            root.Location = new Point(Padding.Left, Padding.Top);
+            root.Controls.Add(nameLabel);
+            root.Controls.Add(nameTextBox);
+            root.Controls.Add(framesLabel);
+            root.Controls.Add(framesRow);
+            root.Controls.Add(hintLabel);
+            root.Controls.Add(footer);
+            Controls.Add(root);
+
+            ReserveHintSpace(Math.Max(
+                framesRow.GetPreferredSize(Size.Empty).Width,
+                footer.GetPreferredSize(Size.Empty).Width
+            ));
+            root.SizeChanged += (_, _) => FitToContent();
+            FitToContent();
         }
 
-        private Button CreateButton(string text, Point location, Action onClick)
+        private void ReserveHintSpace(int width)
+        {
+            var longestHints = new[]
+            {
+                string.Format(Strings.StillSet_HintNeedFormat, StillSetRepository.MIN_FRAME_COUNT, StillSetRepository.MAX_FRAME_COUNT, 0),
+                string.Format(Strings.StillSet_HintOkFormat, StillSetRepository.MIN_FRAME_COUNT, StillSetRepository.MAX_FRAME_COUNT, StillSetRepository.MAX_FRAME_COUNT),
+            };
+            var tallest = longestHints.Max(hint => TextRenderer.MeasureText(
+                hint,
+                hintLabel.Font,
+                new Size(width, int.MaxValue),
+                TextFormatFlags.WordBreak
+            ).Height);
+            hintLabel.MaximumSize = new Size(width, 0);
+            hintLabel.MinimumSize = new Size(width, tallest);
+        }
+
+        private void FitToContent()
+        {
+            ClientSize = new Size(root.Right + Padding.Right, root.Bottom + Padding.Bottom);
+        }
+
+        private static TableLayoutPanel CreateAutoSizeTable(int columnCount)
+        {
+            var table = new TableLayoutPanel
+            {
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                ColumnCount = columnCount,
+                RowCount = 1,
+                Margin = Padding.Empty,
+                BackColor = Color.Transparent
+            };
+            for (int i = 0; i < columnCount; i++)
+            {
+                table.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            }
+            if (columnCount == 1)
+            {
+                table.GrowStyle = TableLayoutPanelGrowStyle.AddRows;
+            }
+            return table;
+        }
+
+        private TableLayoutPanel CreateColumn(params Button[] buttons)
+        {
+            var column = CreateAutoSizeTable(columnCount: 1);
+            column.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            foreach (var button in buttons)
+            {
+                button.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+                button.Margin = new Padding(0, 0, 0, LogicalToDeviceUnits(10));
+                column.Controls.Add(button);
+            }
+            return column;
+        }
+
+        private Button CreateButton(string text, Action onClick)
         {
             var button = new Button
             {
                 Text = text,
-                Location = location,
-                Size = new Size(96, 28),
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowOnly,
+                MinimumSize = LogicalToDeviceUnits(new Size(90, 28)),
+                Padding = new Padding(LogicalToDeviceUnits(6), 0, LogicalToDeviceUnits(6), 0),
                 FlatStyle = FlatStyle.Flat,
                 BackColor = Color.FromArgb(70, 70, 70),
                 ForeColor = Color.White,
@@ -215,18 +285,24 @@ namespace RunCat365
         private Panel CreateFrameTile(int frameIndex)
         {
             var selected = frameIndex == selectedFrameIndex;
+            var tileWidth = LogicalToDeviceUnits(70);
+            var thumbnailSize = LogicalToDeviceUnits(48);
+            var labelText = $"{frameIndex + 1}";
+            var labelHeight = TextRenderer.MeasureText(labelText, framePanel.Font).Height;
+            var labelTop = thumbnailSize + LogicalToDeviceUnits(4);
+
             var container = new Panel
             {
-                Size = new Size(70, 76),
-                Margin = new Padding(4),
+                Size = new Size(tileWidth, labelTop + labelHeight + LogicalToDeviceUnits(4)),
+                Margin = new Padding(LogicalToDeviceUnits(4)),
                 BackColor = selected ? Color.FromArgb(75, 95, 125) : Color.Transparent,
                 Cursor = Cursors.Hand
             };
 
             var pictureBox = new PictureBox
             {
-                Size = new Size(48, 48),
-                Location = new Point(11, 0),
+                Size = new Size(thumbnailSize, thumbnailSize),
+                Location = new Point((tileWidth - thumbnailSize) / 2, 0),
                 SizeMode = PictureBoxSizeMode.Zoom,
                 Image = pendingFrames[frameIndex],
                 BackColor = Color.FromArgb(40, 40, 40),
@@ -235,9 +311,9 @@ namespace RunCat365
 
             var indexLabel = new Label
             {
-                Text = $"{frameIndex + 1}",
-                Size = new Size(70, 18),
-                Location = new Point(0, 52),
+                Text = labelText,
+                Size = new Size(tileWidth, labelHeight),
+                Location = new Point(0, labelTop),
                 TextAlign = ContentAlignment.TopCenter,
                 ForeColor = Color.FromArgb(170, 170, 170),
                 Cursor = Cursors.Hand

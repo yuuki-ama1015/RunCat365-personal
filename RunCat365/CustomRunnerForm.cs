@@ -436,12 +436,14 @@ namespace RunCat365
 
         private ThemedButton CreateIconButton(string glyph, Size size, string tooltipText, bool initiallyEnabled = true)
         {
+            var scaledSize = LogicalToDeviceUnits(size);
             var button = new ThemedButton
             {
                 Text = glyph,
-                AutoSize = false,
-                Size = size,
-                MinimumSize = size,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowOnly,
+                Size = scaledSize,
+                MinimumSize = scaledSize,
                 Padding = new Padding(0),
                 FlatStyle = FlatStyle.Flat,
                 BackColor = Palette.ButtonBackground,
@@ -464,12 +466,14 @@ namespace RunCat365
             bool initiallyEnabled
         )
         {
+            var scaledSize = LogicalToDeviceUnits(size);
             var button = new ThemedButton
             {
                 Text = glyph,
-                AutoSize = false,
-                Size = size,
-                MinimumSize = size,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowOnly,
+                Size = scaledSize,
+                MinimumSize = scaledSize,
                 Padding = new Padding(0),
                 FlatStyle = FlatStyle.Flat,
                 BackColor = backColor,
@@ -696,18 +700,24 @@ namespace RunCat365
 
         private Panel CreateFrameTile(int frameIndex)
         {
+            var tileWidth = LogicalToDeviceUnits(70);
+            var thumbnailSize = LogicalToDeviceUnits(48);
+            var labelText = $"{frameIndex}";
+            var labelHeight = TextRenderer.MeasureText(labelText, tileLabelFont).Height;
+            var labelTop = thumbnailSize + LogicalToDeviceUnits(4);
+
             var container = new Panel
             {
-                Size = new Size(70, 76),
-                Margin = new Padding(4),
+                Size = new Size(tileWidth, labelTop + labelHeight + LogicalToDeviceUnits(4)),
+                Margin = new Padding(LogicalToDeviceUnits(4)),
                 BackColor = frameIndex == selectedFrameIndex ? Palette.SelectionHighlight : Color.Transparent,
                 Cursor = Cursors.SizeAll
             };
 
             var pictureBox = new PictureBox
             {
-                Size = new Size(48, 48),
-                Location = new Point(11, 0),
+                Size = new Size(thumbnailSize, thumbnailSize),
+                Location = new Point((tileWidth - thumbnailSize) / 2, 0),
                 SizeMode = PictureBoxSizeMode.Zoom,
                 Image = recoloredFrames[frameIndex],
                 BackColor = Palette.FrameThumbnailBackground,
@@ -716,9 +726,9 @@ namespace RunCat365
 
             var indexLabel = new Label
             {
-                Text = $"{frameIndex}",
-                Size = new Size(70, 18),
-                Location = new Point(0, 52),
+                Text = labelText,
+                Size = new Size(tileWidth, labelHeight),
+                Location = new Point(0, labelTop),
                 TextAlign = ContentAlignment.TopCenter,
                 ForeColor = Palette.TextThumbnailIndex,
                 Font = tileLabelFont,
@@ -981,6 +991,16 @@ namespace RunCat365
             private static readonly Color DisabledBackColor = Color.FromArgb(58, 58, 58);
             private static readonly Color DisabledForeColor = Color.FromArgb(145, 145, 145);
             private static readonly Color DisabledBorderColor = Color.FromArgb(82, 82, 82);
+            private const int BorderAllowance = 4;
+
+            public override Size GetPreferredSize(Size proposedSize)
+            {
+                var text = TextRenderer.MeasureText(Text, Font, Size.Empty, TextFormatFlags.NoPadding);
+                return new Size(
+                    Math.Max(MinimumSize.Width, text.Width + Padding.Horizontal + BorderAllowance),
+                    Math.Max(MinimumSize.Height, text.Height + Padding.Vertical + BorderAllowance)
+                );
+            }
 
             protected override void OnEnabledChanged(EventArgs e)
             {

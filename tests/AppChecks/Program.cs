@@ -47,6 +47,7 @@ namespace AppChecks
             TrayIndicatorChecks.Run();
             StillSetEditorChecks.Run();
             LocalizationChecks.Run();
+            LayoutChecks.Run();
         }
     }
 }

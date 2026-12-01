@@ -5,6 +5,8 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <AssemblyName>AppChecks</AssemblyName>
+    <RootNamespace>AppChecks</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../RunCat365/RunCat365.csproj" />

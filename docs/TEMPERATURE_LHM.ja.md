@@ -47,20 +47,20 @@ TemperatureRepository で **51 / 50 / 49 / 47 / 49 ℃** を 5 回連続取得�
 .NET 9 SDK のある Windows で実行する（テスト用パッケージは追加不要）:
 
 ```powershell
-dotnet run --project tests/TemperatureChecks -c Release -p:Platform=x64
+dotnet run --project tests/AppChecks -c Release -p:Platform=x64
 ```
 
 実機でアプリと同じ TemperatureRepository を使って 5 回取得する:
 
 ```powershell
-dotnet run --project tests/TemperatureChecks -c Release -p:Platform=x64 -- --probe
+dotnet run --project tests/AppChecks -c Release -p:Platform=x64 -- --probe
 ```
 
 `--probe` は温度未取得なら終了コード 1 を返す。通常の回帰テストは実センサーを必要としない。
 Release ワークフローでも回帰テストを実行する。
 
-設定画面の案内 4 分岐と、温度の範囲の入力補正は `node tests/TemperatureChecks/settings-ui.cjs` で確認する。
-温度→負荷の換算と範囲の正規化は上記 `tests/TemperatureChecks` の回帰テストに含まれる。
+設定画面の案内 4 分岐と、温度の範囲の入力補正は `node tests/AppChecks/settings-ui.cjs` で確認する。
+温度→負荷の換算と範囲の正規化は上記 `tests/AppChecks` の回帰テストに含まれる。
 
 ## 公式実装の根拠
 

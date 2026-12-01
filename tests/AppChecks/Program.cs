@@ -40,6 +40,13 @@ namespace AppChecks
             TemperatureFilteringChecks.Run();
             TemperatureRangeChecks.Run();
             StartupCommandChecks.Run();
+            AssetNameChecks.Run();
+            LoadMappingChecks.Run();
+            ProfileChecks.Run();
+            GifSamplingChecks.Run();
+            TrayIndicatorChecks.Run();
+            StillSetEditorChecks.Run();
+            LocalizationChecks.Run();
         }
     }
 }

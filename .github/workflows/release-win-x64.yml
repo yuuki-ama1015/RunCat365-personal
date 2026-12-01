@@ -51,6 +51,10 @@ jobs:
           }
           Write-Host "settings-ui present in publish output"
 
+      - name: Launch the published app
+        shell: pwsh
+        run: ./tests/AppChecks/smoke-launch.ps1 -ExecutablePath "publish/win-x64/RunCat 365.exe"
+
       - name: Zip publish folder
         shell: pwsh
         run: |

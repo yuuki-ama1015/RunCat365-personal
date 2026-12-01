@@ -1,11 +1,12 @@
 name: Build Check
 
-# Compile-only check for PRs and fix branches. Does not publish or create releases.
+# Build and check PRs and work branches on Windows. Does not publish or create releases.
 on:
   pull_request:
   push:
     branches:
       - "fix/**"
+      - "claude/**"
 
 permissions:
   contents: read
@@ -28,3 +29,15 @@ jobs:
 
       - name: Build
         run: dotnet build RunCat365/RunCat365.csproj -c Release -p:Platform=x64
+
+      - name: Run app checks
+        run: dotnet run --project tests/AppChecks -c Release -p:Platform=x64
+
+      - name: Run settings UI checks
+        run: node tests/AppChecks/settings-ui.cjs
+
+      - name: Launch the app
+        shell: pwsh
+        run: |
+          $executable = Get-ChildItem -Path RunCat365/bin/x64/Release -Recurse -Filter "RunCat 365.exe" | Select-Object -First 1
+          ./tests/AppChecks/smoke-launch.ps1 -ExecutablePath $executable.FullName

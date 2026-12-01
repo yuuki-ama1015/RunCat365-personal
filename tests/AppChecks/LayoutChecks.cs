@@ -10,6 +10,7 @@ namespace AppChecks
         private const int ButtonBorderAllowance = 4;
         private static readonly string[] Cultures = ["en", "de", "es", "fr", "ja", "ko", "zh-CN", "zh-TW"];
         private static readonly float[] DisplayScales = [1.0f, 1.25f, 1.5f, 2.0f];
+        private static int skippedForScreenSize;
 
         internal static void Run()
         {
@@ -45,6 +46,10 @@ namespace AppChecks
                 $"{problems.Count} layout problems:\n  " + string.Join("\n  ", problems.Distinct().Take(200))
             );
             Check.Pass("editor layout", Cultures.Length * DisplayScales.Length * 2);
+            if (skippedForScreenSize > 0)
+            {
+                Console.WriteLine($"  {skippedForScreenSize} window edge checks skipped: the content is wider or taller than this machine's screen.");
+            }
         }
 
         private static void Inspect(
@@ -113,9 +118,23 @@ namespace AppChecks
                 if (parent is null || parent is ScrollableControl { AutoScroll: true }) continue;
                 if (control.Right > parent.ClientSize.Width || control.Bottom > parent.ClientSize.Height)
                 {
+                    if (parent is Form && ExceedsScreen(form, control))
+                    {
+                        skippedForScreenSize++;
+                        continue;
+                    }
                     problems.Add($"{context}: {name} at {control.Bounds} is cut off by {Describe(parent)} ({parent.ClientSize.Width}x{parent.ClientSize.Height})");
                 }
             }
+        }
+
+        private static bool ExceedsScreen(Form form, Control content)
+        {
+            var screen = Screen.FromControl(form).WorkingArea.Size;
+            var frame = form.Size - form.ClientSize;
+            var neededWidth = content.Right + form.Padding.Right + frame.Width;
+            var neededHeight = content.Bottom + form.Padding.Bottom + frame.Height;
+            return neededWidth > screen.Width || neededHeight > screen.Height;
         }
 
         private static IEnumerable<Control> AllControls(Control root)

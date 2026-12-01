@@ -1,69 +1,136 @@
 using System.Globalization;
+using System.Reflection;
 using RunCat365;
-using RunCat365.Properties;
 
 namespace AppChecks
 {
     internal static class LayoutChecks
     {
+        private const BindingFlags PrivateInstance = BindingFlags.NonPublic | BindingFlags.Instance;
         private static readonly string[] Cultures = ["en", "de", "es", "fr", "ja", "ko", "zh-CN", "zh-TW"];
+        private static readonly float[] DisplayScales = [1.0f, 1.25f, 1.5f, 2.0f];
 
         internal static void Run()
         {
             var originalCulture = Thread.CurrentThread.CurrentUICulture;
             var problems = new List<string>();
+            var stillSetRepository = new StillSetRepository();
+            var customRunnerRepository = new CustomRunnerRepository();
             try
             {
-                var repository = new StillSetRepository();
                 foreach (var cultureName in Cultures)
                 {
                     Thread.CurrentThread.CurrentUICulture = CultureInfo.GetCultureInfo(cultureName);
-                    using var form = new StillSetForm(repository);
-                    CollectButtonOverflow(form, cultureName, problems);
-                    CollectHintOverflow(form, cultureName, problems);
+                    foreach (var scale in DisplayScales)
+                    {
+                        var context = $"{cultureName} at {scale:P0}";
+                        using (var stillSetForm = new StillSetForm(stillSetRepository))
+                        {
+                            Inspect(stillSetForm, scale, 16, "RebuildFrameGrid", $"still set editor, {context}", problems);
+                        }
+                        using (var customRunnerForm = new CustomRunnerForm(customRunnerRepository, _ => { }, _ => { }))
+                        {
+                            Inspect(customRunnerForm, scale, 12, "OnFramesChanged", $"custom runner editor, {context}", problems);
+                        }
+                    }
                 }
             }
             finally
             {
                 Thread.CurrentThread.CurrentUICulture = originalCulture;
             }
-            Check.That(problems.Count == 0, "still set editor text does not fit:\n  " + string.Join("\n  ", problems));
-            Check.Pass("still set editor layout", Cultures.Length);
+            Check.That(
+                problems.Count == 0,
+                $"{problems.Count} layout problems:\n  " + string.Join("\n  ", problems.Distinct().Take(60))
+            );
+            Check.Pass("editor layout", Cultures.Length * DisplayScales.Length * 2);
         }
 
-        private static void CollectButtonOverflow(Form form, string cultureName, List<string> problems)
+        private static void Inspect(
+            Form form,
+            float scale,
+            int frameCount,
+            string rebuildMethodName,
+            string context,
+            List<string> problems
+        )
         {
-            foreach (var button in form.Controls.OfType<Button>())
+            ScaleFonts(form, scale);
+            var frames = (List<Bitmap>)form.GetType().GetField("pendingFrames", PrivateInstance)!.GetValue(form)!;
+            for (var index = 0; index < frameCount; index++) frames.Add(new Bitmap(32, 32));
+            form.GetType().GetField("selectedFrameIndex", PrivateInstance)!.SetValue(form, 0);
+            form.GetType().GetMethod(rebuildMethodName, PrivateInstance)!.Invoke(form, null);
+            _ = form.Handle;
+            form.PerformLayout();
+            CollectProblems(form, context, problems);
+        }
+
+        private static void ScaleFonts(Control root, float scale)
+        {
+            if (scale == 1.0f) return;
+            var originalFonts = AllControls(root).Prepend(root).Select(control => (control, control.Font)).ToList();
+            foreach (var (control, font) in originalFonts)
             {
-                var needed = button.GetPreferredSize(Size.Empty).Width;
-                if (button.Width < needed)
+                control.Font = new Font(font.FontFamily, font.SizeInPoints * scale, font.Style, GraphicsUnit.Point);
+            }
+        }
+
+        private static void CollectProblems(Form form, string context, List<string> problems)
+        {
+            foreach (var control in AllControls(form))
+            {
+                var name = Describe(control);
+
+                if (control is Button button)
                 {
-                    problems.Add($"{cultureName}: button '{button.Text}' needs {needed}px, has {button.Width}px");
+                    var needed = button.GetPreferredSize(Size.Empty);
+                    if (button.Width < needed.Width || button.Height < needed.Height)
+                    {
+                        problems.Add($"{context}: {name} needs {needed.Width}x{needed.Height}, has {button.Width}x{button.Height}");
+                    }
+                }
+                else if (control is Label label && !string.IsNullOrEmpty(label.Text))
+                {
+                    var needed = TextRenderer.MeasureText(
+                        label.Text,
+                        label.Font,
+                        new Size(label.ClientSize.Width, int.MaxValue),
+                        TextFormatFlags.WordBreak
+                    );
+                    if (label.ClientSize.Width < needed.Width || label.ClientSize.Height < needed.Height)
+                    {
+                        problems.Add($"{context}: {name} needs {needed.Width}x{needed.Height}, has {label.ClientSize.Width}x{label.ClientSize.Height}");
+                    }
+                }
+                else if (control is TextBox textBox && textBox.Height < textBox.PreferredHeight)
+                {
+                    problems.Add($"{context}: {name} needs height {textBox.PreferredHeight}, has {textBox.Height}");
+                }
+
+                var parent = control.Parent;
+                if (parent is null || parent is ScrollableControl { AutoScroll: true }) continue;
+                if (control.Right > parent.ClientSize.Width || control.Bottom > parent.ClientSize.Height)
+                {
+                    problems.Add($"{context}: {name} at {control.Bounds} is cut off by {Describe(parent)} ({parent.ClientSize.Width}x{parent.ClientSize.Height})");
                 }
             }
         }
 
-        private static void CollectHintOverflow(Form form, string cultureName, List<string> problems)
+        private static IEnumerable<Control> AllControls(Control root)
         {
-            var hintLabel = form.Controls.OfType<Label>().Single(label => !label.AutoSize);
-            var longestHints = new[]
+            foreach (Control child in root.Controls)
             {
-                string.Format(Strings.StillSet_HintNeedFormat, StillSetRepository.MIN_FRAME_COUNT, StillSetRepository.MAX_FRAME_COUNT, 0),
-                string.Format(Strings.StillSet_HintOkFormat, StillSetRepository.MIN_FRAME_COUNT, StillSetRepository.MAX_FRAME_COUNT, StillSetRepository.MAX_FRAME_COUNT),
-            };
-            foreach (var hint in longestHints)
-            {
-                var needed = TextRenderer.MeasureText(
-                    hint,
-                    hintLabel.Font,
-                    new Size(hintLabel.Width, int.MaxValue),
-                    TextFormatFlags.WordBreak
-                );
-                if (hintLabel.Height < needed.Height)
-                {
-                    problems.Add($"{cultureName}: hint needs {needed.Height}px height, has {hintLabel.Height}px: {hint}");
-                }
+                yield return child;
+                foreach (var descendant in AllControls(child)) yield return descendant;
             }
+        }
+
+        private static string Describe(Control control)
+        {
+            var text = string.IsNullOrEmpty(control.Text) || control is TextBox or Form
+                ? ""
+                : $" '{control.Text.Replace("\n", " ")}'";
+            return $"{control.GetType().Name}{text}";
         }
     }
 }

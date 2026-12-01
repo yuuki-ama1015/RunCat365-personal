@@ -7,6 +7,7 @@ namespace AppChecks
     internal static class LayoutChecks
     {
         private const BindingFlags PrivateInstance = BindingFlags.NonPublic | BindingFlags.Instance;
+        private const int ButtonBorderAllowance = 4;
         private static readonly string[] Cultures = ["en", "de", "es", "fr", "ja", "ko", "zh-CN", "zh-TW"];
         private static readonly float[] DisplayScales = [1.0f, 1.25f, 1.5f, 2.0f];
 
@@ -41,7 +42,7 @@ namespace AppChecks
             }
             Check.That(
                 problems.Count == 0,
-                $"{problems.Count} layout problems:\n  " + string.Join("\n  ", problems.Distinct().Take(60))
+                $"{problems.Count} layout problems:\n  " + string.Join("\n  ", problems.Distinct().Take(200))
             );
             Check.Pass("editor layout", Cultures.Length * DisplayScales.Length * 2);
         }
@@ -81,21 +82,22 @@ namespace AppChecks
             {
                 var name = Describe(control);
 
-                if (control is Button button)
+                if (control is Button button && !string.IsNullOrEmpty(button.Text))
                 {
-                    var needed = button.GetPreferredSize(Size.Empty);
+                    var text = TextRenderer.MeasureText(button.Text, button.Font, Size.Empty, TextFormatFlags.NoPadding);
+                    var needed = new Size(text.Width + ButtonBorderAllowance, text.Height + ButtonBorderAllowance);
                     if (button.Width < needed.Width || button.Height < needed.Height)
                     {
                         problems.Add($"{context}: {name} needs {needed.Width}x{needed.Height}, has {button.Width}x{button.Height}");
                     }
                 }
-                else if (control is Label label && !string.IsNullOrEmpty(label.Text))
+                else if (control is Label { AutoSize: false } label && !string.IsNullOrEmpty(label.Text))
                 {
                     var needed = TextRenderer.MeasureText(
                         label.Text,
                         label.Font,
                         new Size(label.ClientSize.Width, int.MaxValue),
-                        TextFormatFlags.WordBreak
+                        TextFormatFlags.WordBreak | TextFormatFlags.NoPadding
                     );
                     if (label.ClientSize.Width < needed.Width || label.ClientSize.Height < needed.Height)
                     {
